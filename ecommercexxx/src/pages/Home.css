@@ -10,8 +10,8 @@
 }
 
 .top .navigation {
-    border-right: .1rem solid black;
-    border-top: .1rem solid black;
+    border-right: .1rem solid var(--border-color);
+    border-top: .1rem solid var(--border-color);
     min-width: 400px;
     align-content: center;
     flex-shrink: 0;
@@ -48,9 +48,9 @@
     display: none;
     width: 100%;
     padding: 0.5rem 1rem;
-    border-top: .1rem solid black;
+    border-top: .1rem solid var(--border-color);
     position: relative;
-    background: #fff;
+    background: var(--bg-primary);
 }
 
 .mobile-nav.active {
@@ -70,7 +70,7 @@
     justify-content: space-between;
     align-items: center;
     border-radius: 4px;
-    color: #333;
+    color: var(--text-primary);
 }
 
 .category-dropdown-btn .chevron-icon {
@@ -85,8 +85,8 @@
     list-style: none;
     padding: 0;
     margin: 0.5rem 0 0;
-    background: #fff;
-    border: 1px solid #ddd;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
     border-radius: 4px;
     position: relative;
     top: 0;
@@ -107,10 +107,10 @@
 .category-dropdown-list li .nav-link {
     display: block;
     padding: 0.8rem 1.2rem;
-    color: #333;
+    color: var(--text-primary);
     text-decoration: none;
     font-size: 0.95rem;
-    border-bottom: 1px solid #f5f5f5;
+    border-bottom: 1px solid var(--border-color);
 }
 
 .category-dropdown-list li:last-child .nav-link {
@@ -127,7 +127,7 @@
 }
 
 #swip {
-    border-top: .1rem solid black;
+    border-top: .1rem solid var(--border-color);
     width: 100%;
     flex: 1;
     min-width: 0;
@@ -259,6 +259,7 @@
 
 .flbody h1 {
     font-size: 1.5rem;
+    color: var(--text-primary);
 }
 
 .countdown {
@@ -287,6 +288,7 @@
 .time-unit .value {
     font-weight: bolder;
     font-size: 1.6rem;
+    color: var(--text-primary);
 }
 
 /* ============================================
@@ -301,7 +303,7 @@
 
 .product-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 1.5rem;
     margin-bottom: 2rem;
 }
@@ -445,10 +447,9 @@
 
 /* Our products grid */
 .our-products-grid {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.5rem;
 }
 
 /* Force fonts in ALL Product sections (Flash Sale, Best Selling, Our Product) */
@@ -494,7 +495,7 @@
 .Catbody {
     margin-top: 2rem;
     padding: 2rem;
-    background-color: #f8f9fa;
+    background-color: var(--bg-secondary);
     border-radius: 10px;
     overflow: hidden;
 }
@@ -521,7 +522,7 @@
     width: auto;
     flex: 1;
     max-width: 150px;
-    background: white;
+    background: var(--card-bg);
     border-radius: 8px;
 }
 
@@ -546,7 +547,7 @@
 .cat-item span {
     font-size: 1rem;
     font-weight: 500;
-    color: #333;
+    color: var(--text-primary);
     text-align: center;
 }
 
@@ -1260,35 +1261,47 @@
         font-size: 0.75rem;
     }
     
-    .catbestproduct {
+    .Catbestproduct {
         padding: 1.5rem 1rem;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
     }
     
-    .catbestproduct .content {
+    .Catbestproduct .content {
         padding: 0.5rem;
+        margin-bottom: 2rem;
     }
     
-    .catbestproduct .content h1 {
+    .Catbestproduct .content h1 {
         font-size: 1.5rem;
         margin-top: 0.5rem;
     }
     
-    .catbestproduct .content p {
+    .Catbestproduct .content p {
         font-size: 0.8rem;
     }
     
-    .catbestproduct .content .countdown {
+    .Catbestproduct .content .countdown {
         margin-top: 1rem;
         transform: scale(0.8);
+        justify-content: center;
     }
     
-    .catbestproduct .content button {
+    .Catbestproduct .content button {
         padding: 0.75rem 1.5rem;
         margin-top: 1rem;
         font-size: 0.9rem;
     }
     
-    .catbestproduct .jbl {
+    .Catbestproduct .image {
+        position: relative;
+        transform: none;
+        right: 0;
+        top: 0;
+    }
+    
+    .Catbestproduct .jbl {
         width: 120px;
     }
     
@@ -1422,7 +1435,7 @@
         font-size: 0.65rem;
     }
     
-    .catbestproduct .content h1 {
+    .Catbestproduct .content h1 {
         font-size: 1rem;
     }
     

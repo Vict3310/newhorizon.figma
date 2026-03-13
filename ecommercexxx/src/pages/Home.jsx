@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Navigation, Pagination, Autoplay, FreeMode, Mousewheel } from 'swiper/modules';
 import { MdKeyboardArrowRight } from 'react-icons/md';
@@ -26,84 +27,113 @@ import service1 from '../icons/Services.png'
 import service2 from '../icons/Services1.png'
 import service3 from '../icons/Services2.png'
 import Footer from '../components/Footer';
+import CountdownTimer from '../components/CountdownTimer';
+import { useStoreSettings } from '../context/StoreContext';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const Home = ({onAddToCart}) => {
+  const navigate = useNavigate();
+  const { storeSettings } = useStoreSettings();
   
-  const [timeLeft, setTimeLeft] = useState({
-    days: 3,
-    hours: 23,
-    minutes: 19,
-    seconds: 56
-  });
-  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
+  const targetDate = storeSettings.promo_banner?.countdown_date 
+    ? new Date(storeSettings.promo_banner.countdown_date) 
+    : (() => {
+        const d = new Date();
+        d.setDate(d.getDate() + 3);
+        return d;
+      })();
+
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev.seconds > 0) {
-          return { ...prev, seconds: prev.seconds - 1 };
-        } else if (prev.minutes > 0) {
-          return { ...prev, minutes: prev.minutes - 1, seconds: 59 };
-        } else if (prev.hours > 0) {
-          return { ...prev, hours: prev.hours - 1, minutes: 59, seconds: 59 };
-        } else if (prev.days > 0) {
-          return { ...prev, days: prev.days - 1, hours: 23, minutes: 59, seconds: 59 };
-        }
-        return prev;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
+    fetchProducts();
   }, []);
 
+  const fetchProducts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select(`*, categories(name)`)
+        .order('created_at', { ascending: false })
+        .limit(12);
+        
+      if (error) throw error;
+      setProducts(data || []);
+    } catch(err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Categories mapping for sidebar
+  const categories = [
+    { name: "Smartphones", query: "Smartphones" },
+    { name: "Laptops & Computing", query: "Laptops & Computing" },
+    { name: "Audio & Speakers", query: "Audio & Speakers" },
+    { name: "Gaming", query: "Gaming" },
+    { name: "Smartwatches", query: "Smartwatches" },
+    { name: "Cameras & Photography", query: "Cameras & Photography" },
+    { name: "Tablets", query: "Tablets" },
+    { name: "Computer Accessories", query: "Computer Accessories" },
+    { name: "Home Automation", query: "Home Automation" },
+    { name: "Monitors & Displays", query: "Monitors & Displays" },
+  ];
+
+  const heroRef = useRef(null);
+
+  useGSAP(() => {
+    if (!heroRef.current) return;
+
+    // Initial Hero Entrance
+    const tl = gsap.timeline();
+    tl.from('.desktop-nav', {
+      x: -50,
+      opacity: 0,
+      duration: 0.8,
+      ease: 'power3.out'
+    }).from('.main-swiper', {
+      opacity: 0,
+      scale: 0.95,
+      duration: 1,
+      ease: 'power3.out'
+    }, "-=0.6");
+
+    // Scroll-triggered section animations
+    const sections = ['.today', '.category', '.ourproduct', '.newarival', '.service'];
+    
+    sections.forEach(sec => {
+      gsap.from(sec, {
+        scrollTrigger: {
+          trigger: sec,
+          start: 'top 85%',
+        },
+        y: 40,
+        opacity: 0,
+        duration: 0.8,
+        ease: 'power3.out'
+      });
+    });
+
+  }, { scope: heroRef });
+
   return (
-    <div>
+    <div ref={heroRef}>
       <div className='top'>
         <div className='navigation desktop-nav'>
           <ul>
-            <li>
-              <Link to="/#" className="nav-link">Woman's Fashion <MdKeyboardArrowRight /></Link>
-            </li>
-            <li>
-              <Link to="/#" className="nav-link">Mens's Fashion <MdKeyboardArrowRight /></Link>
-            </li>
-            <li>
-              <Link to="/#" className="nav-link">Electronics <MdKeyboardArrowRight /></Link>
-            </li>
-            <li>
-              <Link to="/#" className="nav-link">Home & Lifestyle <MdKeyboardArrowRight /></Link>
-            </li>
-            <li>
-              <Link to="/#" className="nav-link">Medicine <MdKeyboardArrowRight /></Link>
-            </li>
-            <li>
-              <Link to="/#" className="nav-link">Sports & Outdoor <MdKeyboardArrowRight /></Link>
-            </li>
-            <li>
-              <Link to="/#" className="nav-link">Baby's & Toys <MdKeyboardArrowRight /></Link>
-            </li>
-            <li>
-              <Link to="/#" className="nav-link">Groceries & Pets <MdKeyboardArrowRight /></Link>
-            </li>
-            <li>
-              <Link to="/#" className="nav-link">Health & Beauty <MdKeyboardArrowRight /></Link>
-            </li>
-          </ul>
-        </div>
-        
-        <div className={`mobile-nav ${isCategoryOpen ? 'active' : ''}`}>
-          <button className='category-dropdown-btn' onClick={() => setIsCategoryOpen(!isCategoryOpen)}>
-            Categories <MdKeyboardArrowRight className={`chevron-icon ${isCategoryOpen ? 'open' : ''}`} />
-          </button>
-          <ul className={`category-dropdown-list ${isCategoryOpen ? 'show' : ''}`}>
-            <li><Link to="/#" className="nav-link">Woman's Fashion</Link></li>
-            <li><Link to="/#" className="nav-link">Men's Fashion</Link></li>
-            <li><Link to="/#" className="nav-link">Electronics</Link></li>
-            <li><Link to="/#" className="nav-link">Home & Lifestyle</Link></li>
-            <li><Link to="/#" className="nav-link">Medicine</Link></li>
-            <li><Link to="/#" className="nav-link">Sports & Outdoor</Link></li>
-            <li><Link to="/#" className="nav-link">Baby's & Toys</Link></li>
-            <li><Link to="/#" className="nav-link">Groceries & Pets</Link></li>
-            <li><Link to="/#" className="nav-link">Health & Beauty</Link></li>
+            {categories.map((cat, idx) => (
+              <li key={idx}>
+                <Link to={`/products?category=${encodeURIComponent(cat.query)}`} className="nav-link">
+                  {cat.name} <MdKeyboardArrowRight />
+                </Link>
+              </li>
+            ))}
           </ul>
         </div>
         
@@ -115,21 +145,23 @@ const Home = ({onAddToCart}) => {
             pagination={{ clickable: true }}
             autoplay={{ delay: 3000, disableOnInteraction: false }}
             loop={true}
-            effect="fade"
-            fadeEffect={{ crossFade: true }}
           >
-            <SwiperSlide>
-              <img src={swiper1} alt="Slide 1" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </SwiperSlide>
-            <SwiperSlide>
-              <img src={swiper2} alt="Slide 2" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </SwiperSlide>
-            <SwiperSlide>
-              <img src={swiper3} alt="Slide 3" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </SwiperSlide>
-            <SwiperSlide>
-              <img src={swiper4} alt="Slide 4" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </SwiperSlide>
+            {storeSettings.hero_images && storeSettings.hero_images.length > 0 ? (
+              storeSettings.hero_images.map((img, idx) => (
+                <SwiperSlide key={idx}>
+                  <img src={img} alt={`Slide ${idx + 1}`} fetchPriority={idx === 0 ? "high" : "auto"} loading={idx === 0 ? "eager" : "lazy"} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </SwiperSlide>
+              ))
+            ) : (
+              <>
+                <SwiperSlide>
+                  <img src={swiper1} alt="Slide 1" fetchPriority="high" loading="eager" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </SwiperSlide>
+                <SwiperSlide>
+                  <img src={swiper2} alt="Slide 2" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </SwiperSlide>
+              </>
+            )}
           </Swiper>
         </div>
       </div>
@@ -137,32 +169,12 @@ const Home = ({onAddToCart}) => {
       <div className='today'>
         <div className='flash_sale'>
           <div className='flhead'>
-            <img src={rectagle17} alt="" />
-            <h1>Today's</h1>
+            <img src={rectagle17} alt="" aria-hidden="true" />
+            <h2>Today's</h2>
           </div>
           <div className='flbody'>
-            <h1>Flash Sale</h1>
-            <div className='countdown'>
-              <div className='time-unit'>
-                <span className='label'>Days</span>
-                <span className='value'>{String(timeLeft.days).padStart(2, '0')}</span>
-              </div>
-              <span className='colon'>:</span>
-              <div className='time-unit'>
-                <span className='label'>Hours</span>
-                <span className='value'>{String(timeLeft.hours).padStart(2, '0')}</span>
-              </div>
-              <span className='colon'>:</span>
-              <div className='time-unit'>
-                <span className='label'>Minutes</span>
-                <span className='value'>{String(timeLeft.minutes).padStart(2, '0')}</span>
-              </div>
-              <span className='colon'>:</span>
-              <div className='time-unit'>
-                <span className='label'>Seconds</span>
-                <span className='value'>{String(timeLeft.seconds).padStart(2, '0')}</span>
-              </div>
-            </div>
+            <h2>Flash Sale</h2>
+            <CountdownTimer targetDate={targetDate} />
           </div>
         </div>
         
@@ -183,44 +195,50 @@ const Home = ({onAddToCart}) => {
             resistanceRatio={0.5}
             className="products-swiper"
           >
-            {MOCK_PRODUCTS.map((item) => (
-              <SwiperSlide key={item.id} className='swiper'>
-                <ProductCard product={item} onAddToCart={onAddToCart}/>
-              </SwiperSlide>
-            ))}
+            {loading ? (
+              <p className="p-4 text-gray-500 font-poppins">Loading products...</p>
+            ) : products.length > 0 ? (
+              products.map((item) => (
+                <SwiperSlide key={item.id} className='swiper'>
+                  <ProductCard product={item} onAddToCart={onAddToCart}/>
+                </SwiperSlide>
+              ))
+            ) : (
+                <p className="p-4 text-gray-500 font-poppins">No products running on flash sale right now.</p>
+            )}
           </Swiper>
-          <button className='viewall'>View All Products</button>
+          <button className='viewall' onClick={() => navigate('/products')}>View All Products</button>
         </div>
 
         <div className='category'>
           <div className='cathead'>
-            <img src={rectagle17} alt="" />
-            <h1>Category</h1>
+            <img src={rectagle17} alt="" aria-hidden="true" />
+            <h2>Category</h2>
           </div>
           <p>Browse by Category</p>
           <div className='Catbody'>
             <div className='Catmenu'>
-              <div className='cat-item'>
+              <div className='cat-item' onClick={() => navigate('/products?category=Smartphones')}>
                 <FaMobileAlt className='cat-icon' />
-                <span>Phone</span>
+                <span>Smartphones</span>
               </div>
-              <div className='cat-item'>
+              <div className='cat-item' onClick={() => navigate('/products?category=Laptops%20%26%20Computing')}>
                 <FaLaptop className='cat-icon' />
-                <span>Computer</span>
+                <span>Laptops</span>
               </div>
-              <div className='cat-item'>
+              <div className='cat-item' onClick={() => navigate('/products?category=Smartwatches')}>
                 <FaClock className='cat-icon' />
                 <span>Smartwatch</span>
               </div>
-              <div className='cat-item'>
+              <div className='cat-item' onClick={() => navigate('/products?category=Cameras%20%26%20Photography')}>
                 <FaCamera className='cat-icon' />
                 <span>Camera</span>
               </div>
-              <div className='cat-item'>
+              <div className='cat-item' onClick={() => navigate('/products?category=Audio%20%26%20Speakers')}>
                 <FaHeadphones className='cat-icon' />
-                <span>Headphones</span>
+                <span>Audio</span>
               </div>
-              <div className='cat-item'>
+              <div className='cat-item' onClick={() => navigate('/products?category=Gaming')}>
                 <FaGamepad className='cat-icon' />
                 <span>Gaming</span>
               </div>
@@ -235,7 +253,7 @@ const Home = ({onAddToCart}) => {
           </div>
           <div className='catheadd'>
             <p>Best Selling Products</p>
-            <button className='viewall'>View All Products</button>
+            <button className='viewall' onClick={() => navigate('/products')}>View All Products</button>
           </div>
           
           <div className='productm'>
@@ -255,43 +273,44 @@ const Home = ({onAddToCart}) => {
               resistanceRatio={0.5}
               className="products-swiper"
             >
-              {MOCK_PRODUCTS.slice(0,4).map((item) => (
-                <SwiperSlide key={item.id}>
-                  <ProductCard product={item} onAddToCart={onAddToCart} />
-                </SwiperSlide>
-              ))}
+              {loading ? (
+                <p className="p-4 text-gray-500 font-poppins">Loading products...</p>
+              ) : products.length > 0 ? (
+                // Only show top 4 products for "This Month"
+                products.slice(0,4).map((item) => (
+                  <SwiperSlide key={item.id}>
+                    <ProductCard product={item} onAddToCart={onAddToCart} />
+                  </SwiperSlide>
+                ))
+              ) : (
+                 <p className="p-4 text-gray-500 font-poppins">No best selling products right now.</p>
+              )}
             </Swiper>
           </div>
 
-          <div className='Catbestproduct' style={{ backgroundImage: `url(${frame})` }}>
+          {/* Dynamic Promo Banner */}
+          <div className='Catbestproduct' style={{ 
+            backgroundImage: `url(${storeSettings.promo_banner?.background_url || frame})`,
+            backgroundColor: '#000' 
+          }}>
             <div className='content'>
-              <p>category</p>
-              <h1>Enhance Your Music Experience</h1>
-              <div className='countdown'>
-                <div className='time-unit'>
-                  <span className='label'>Days</span>
-                  <span className='value'>{String(timeLeft.days).padStart(2, '0')}</span>
-                </div>
-                <span className='colon'>:</span>
-                <div className='time-unit'>
-                  <span className='label'>Hours</span>
-                  <span className='value'>{String(timeLeft.hours).padStart(2, '0')}</span>
-                </div>
-                <span className='colon'>:</span>
-                <div className='time-unit'>
-                  <span className='label'>Minutes</span>
-                  <span className='value'>{String(timeLeft.minutes).padStart(2, '0')}</span>
-                </div>
-                <span className='colon'>:</span>
-                <div className='time-unit'>
-                  <span className='label'>Seconds</span>
-                  <span className='value'>{String(timeLeft.seconds).padStart(2, '0')}</span>
-                </div>
-              </div>
-              <button>Buy Now</button>
+              <p style={{ color: '#00ff66', fontWeight: 600 }}>{storeSettings.promo_banner?.category || 'category'}</p>
+              <h1>{storeSettings.promo_banner?.title || 'Enhance Your Music Experience'}</h1>
+              <CountdownTimer targetDate={targetDate} />
+              <button onClick={() => navigate('/products')}>
+                {storeSettings.promo_banner?.button_text || 'Buy Now'}
+              </button>
             </div>
             <div className='image'>
-              <img src={jbl} alt="" className='jbl'/>
+              <img 
+                src={storeSettings.promo_banner?.image_url || jbl} 
+                alt="Promo" 
+                loading="lazy"
+                className='jbl'
+                onError={(e) => {
+                  e.target.src = "https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=800";
+                }}
+              />
             </div>
           </div>
         </div>
@@ -305,11 +324,17 @@ const Home = ({onAddToCart}) => {
             <p>Explore Our Products</p>
           </div>
           <div className='productm our-products-grid'>
-            {MOCK_PRODUCTS.map((item, index) => (
-              <ProductCard key={index} product={item} onAddToCart={onAddToCart} />
-            ))}
+            {loading ? (
+               <p className="p-4 text-gray-500 font-poppins">Loading products...</p>
+            ) : products.length > 0 ? (
+              products.slice(0, 20).map((item, index) => (
+                <ProductCard key={index} product={item} onAddToCart={onAddToCart} />
+              ))
+            ) : (
+                <p className="p-4 text-gray-500 font-poppins">Check back later for new products.</p>
+            )}
           </div>
-          <button className='viewall'>View All Products</button>
+          <button className='viewall' onClick={() => navigate('/products')}>View All Products</button>
         </div>
 
         <div className='featured'>
@@ -324,7 +349,7 @@ const Home = ({onAddToCart}) => {
         
         <div className='newarival'>
           <div className='naleft'>
-            <img src={ps5} alt="" className='ps55'/>
+            <img src={ps5} alt="" loading="lazy" className='ps55'/>
             <div className='nacontent'>
               <h2>Playstation 5</h2>
               <p>Balck and Whiteversion of the Ps5 coming out on sale</p>
@@ -341,12 +366,12 @@ const Home = ({onAddToCart}) => {
                 </div>
               </div>
               <div className='cols'>
-                <img src={woman} alt="" className='woman' />
+                <img src={woman} alt="" loading="lazy" className='woman' />
               </div>
             </div>
             <div className='row'>
               <div className='col'>
-                <img src={speaker} alt="" />
+                <img src={speaker} alt="" loading="lazy" />
                 <div className='nrcontent'>
                   <h2>Speakers</h2>
                   <p>Amazon wireless speakers</p>
@@ -354,7 +379,7 @@ const Home = ({onAddToCart}) => {
                 </div>
               </div>
               <div className='col'>
-                <img src={perfume} alt="" />
+                <img src={perfume} alt="" loading="lazy" />
                 <div className='nrcontent'>
                   <h2>Perfume</h2>
                   <p>GUCCI INTENSE OUD EDP</p>
@@ -380,7 +405,7 @@ const Home = ({onAddToCart}) => {
             <div className='col'>
               <img src={service3} alt="" />
               <h2>FAST & FREE DELIVERY</h2>
-              <p>Free shipping on all orders over $99</p>
+              <p>Free shipping on all orders over ₦50,000</p>
             </div>
           </div>
         </div>

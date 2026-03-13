@@ -16,18 +16,9 @@ const Signup = () => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
     try {
-      const { data, error: signUpError } = await signUp(email, password);
-      
-      if (signUpError) {
-        throw signUpError;
-      }
-
-      // Supabase handles the profile creation via our database trigger,
-      // but if we needed to pass metadata during signup we could have done:
-      // await supabase.auth.signUp({ email, password, options: { data: { full_name: name } } })
-      // For simplicity, we just navigate to login or home after successful signup.
+      const { error: signUpError } = await signUp(email, password, { full_name: name });
+      if (signUpError) throw signUpError;
       navigate('/login');
     } catch (err) {
       setError(err.message);
@@ -37,81 +28,90 @@ const Signup = () => {
   };
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen pt-24 pb-12 w-full max-w-[1440px] mx-auto overflow-hidden">
-      {/* Left side Image - Hidden on very small screens */}
-      <div className="hidden md:flex flex-1 items-center justify-end pr-8">
-        <div className="bg-[#CBE4E8] w-full max-w-[805px] h-full max-h-[781px] rounded-r-sm flex items-center justify-center relative overflow-hidden">
-            {/* In a real scenario, this would be an exact image. We use a placeholder matching the style */}
-            <img 
-              src="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?q=80&w=2070&auto=format&fit=crop" 
-              alt="Shopping Cart and Phone" 
-              className="object-cover w-full h-full mix-blend-multiply opacity-90"
-            />
-        </div>
+    <div className="flex flex-row min-h-[calc(100vh-120px)] w-full max-w-[1440px] mx-auto overflow-hidden">
+      {/* Left — image panel */}
+      <div className="hidden md:flex flex-1 bg-[#CBE4E8] items-center justify-center overflow-hidden">
+        <img
+          src="https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?q=80&w=2070&auto=format&fit=crop"
+          alt="Shopping"
+          className="w-full h-full object-cover mix-blend-multiply opacity-90"
+        />
       </div>
 
-      {/* Right side Form */}
-      <div className="flex-1 flex flex-col justify-center items-center md:items-start md:pl-[129px] px-4">
+      {/* Right — form panel */}
+      <div className="flex-1 md:flex-none md:w-[560px] flex items-center justify-center px-6 md:pl-20 md:pr-12 py-12">
         <div className="w-full max-w-[371px]">
-          <h1 className="font-inter font-medium text-[36px] leading-[30px] tracking-[0.04em] mb-6 text-black">
+          <h1 className="font-inter font-medium text-4xl tracking-wide text-black mb-3">
             Create an account
           </h1>
-          <p className="font-poppins font-normal text-[16px] leading-[24px] mb-12 text-black">
+          <p className="font-poppins text-base text-black mb-10">
             Enter your details below
           </p>
 
-          {error && <div className="text-red-500 mb-4">{error}</div>}
+          {error && (
+            <div className="bg-red-100 text-red-700 rounded px-3 py-2 text-sm mb-4 font-poppins">
+              {error}
+            </div>
+          )}
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-10">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-8">
             <input
               type="text"
               placeholder="Name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              className="w-full border-b border-black/50 pb-2 bg-transparent outline-none font-poppins font-normal text-[16px] leading-[24px] placeholder:text-black/50"
+              className="w-full border-b border-black/40 pb-2 bg-transparent outline-none font-poppins text-base text-black placeholder:text-black/40 focus:border-[#DB4444] transition-colors"
             />
-            
             <input
               type="email"
               placeholder="Email or Phone Number"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full border-b border-black/50 pb-2 bg-transparent outline-none font-poppins font-normal text-[16px] leading-[24px] placeholder:text-black/50"
+              className="w-full border-b border-black/40 pb-2 bg-transparent outline-none font-poppins text-base text-black placeholder:text-black/40 focus:border-[#DB4444] transition-colors"
             />
-
             <input
               type="password"
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full border-b border-black/50 pb-2 bg-transparent outline-none font-poppins font-normal text-[16px] leading-[24px] placeholder:text-black/50"
+              className="w-full border-b border-black/40 pb-2 bg-transparent outline-none font-poppins text-base text-black placeholder:text-black/40 focus:border-[#DB4444] transition-colors"
             />
 
-            <div className="flex flex-col gap-4 mt-4">
+            <div className="flex flex-col gap-4">
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-[56px] bg-[#DB4444] text-white rounded-[4px] font-poppins font-medium text-[16px] leading-[24px] transition-colors hover:bg-red-600 disabled:opacity-50"
+                className="w-full h-14 bg-[#DB4444] text-white rounded font-poppins font-medium text-base hover:bg-red-600 disabled:opacity-50 transition-colors"
               >
                 {loading ? 'Creating Account...' : 'Create Account'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => signInWithGoogle()}
+                className="w-full h-14 border border-black/30 rounded flex items-center justify-center gap-4 font-poppins text-base hover:bg-gray-50 transition-colors"
+              >
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-6 h-6" />
+                <span>Sign up with Google</span>
               </button>
               
               <button
                 type="button"
-                className="w-full h-[56px] bg-transparent border border-black/40 rounded-[4px] font-poppins font-normal text-[16px] leading-[24px] flex items-center justify-center gap-4 transition-colors hover:bg-gray-50 flex-row"
+                onClick={() => signInWithGithub()}
+                className="w-full h-14 border border-black/30 rounded flex items-center justify-center gap-4 font-poppins text-base hover:bg-gray-100 transition-colors"
               >
-                <img src="https://ucarecdn.com/11267b2d-1144-48ff-98a4-0cd3f10efbee/googlesymbol.png" alt="Google Logo" className="w-[24px] h-[24px]" />
-                Sign up with Google
+                <img src="https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png" alt="GitHub" className="w-6 h-6" />
+                <span>Sign up with GitHub</span>
               </button>
             </div>
           </form>
 
-          <div className="mt-8 flex items-center justify-center gap-4 font-poppins font-normal text-[16px] leading-[24px]">
+          <div className="mt-8 flex items-center justify-center gap-4 font-poppins text-base">
             <span className="text-black/70">Already have account?</span>
-            <Link to="/login" className="text-black border-b border-black/50 hover:border-black transition-colors font-medium">
+            <Link to="/login" className="text-black font-medium border-b border-black/50 hover:border-black transition-colors">
               Log in
             </Link>
           </div>

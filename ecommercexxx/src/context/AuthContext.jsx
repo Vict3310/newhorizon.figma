@@ -54,9 +54,14 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const signUp = async (email, password) => {
-    return supabase.auth.signUp({ email, password });
+  const signUp = async (email, password, metadata = {}) => {
+    return supabase.auth.signUp({
+      email,
+      password,
+      options: { data: metadata }
+    });
   };
+
 
   const signIn = async (email, password) => {
     return supabase.auth.signInWithPassword({ email, password });
@@ -65,11 +70,32 @@ export const AuthProvider = ({ children }) => {
   const signOut = async () => {
     return supabase.auth.signOut();
   };
+
+  const signInWithGoogle = async () => {
+    return supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin
+      }
+    });
+  };
+
+  const signInWithGithub = async () => {
+    return supabase.auth.signInWithOAuth({
+      provider: 'github',
+      options: {
+        redirectTo: window.location.origin
+      }
+    });
+  };
   
   const isAdmin = profile?.role === 'admin';
 
   return (
-    <AuthContext.Provider value={{ user, profile, isAdmin, signUp, signIn, signOut, loading }}>
+    <AuthContext.Provider value={{ 
+      user, profile, isAdmin, signUp, signIn, signOut, 
+      signInWithGoogle, signInWithGithub, loading 
+    }}>
       {!loading && children}
     </AuthContext.Provider>
   );

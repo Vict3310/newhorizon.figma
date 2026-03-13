@@ -3,20 +3,61 @@ import { Link } from 'react-router-dom';
 import { FaStar, FaHeart, FaSearch, FaFilter, FaThLarge, FaList } from 'react-icons/fa';
 import './Products.css';
 import Footer from '../components/Footer';
-import { MOCK_PRODUCTS } from '../products';
+import { supabase } from '../lib/supabase';
+import ProductCard from '../components/ProductCard';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 
 const Products = ({ onAddToCart }) => {
-  const [products, setProducts] = useState(MOCK_PRODUCTS);
-  const [filteredProducts, setFilteredProducts] = useState(MOCK_PRODUCTS);
+  const [products, setProducts] = useState([]);
+  const [filteredProducts, setFilteredProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [categories, setCategories] = useState(['All']);
   const [sortBy, setSortBy] = useState('default');
   const [viewMode, setViewMode] = useState('grid');
   const [priceRange, setPriceRange] = useState([0, 1000]);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-  // Get unique categories
-  const categories = ['All', ...new Set(MOCK_PRODUCTS.map(p => p.category))];
+  useEffect(() => {
+    fetchProducts();
+    // Handle URL search params
+    const params = new URLSearchParams(window.location.search);
+    const search = params.get('search');
+    const category = params.get('category');
+    if (search) setSearchQuery(search);
+    if (category) setSelectedCategory(category);
+  }, []);
+
+  const fetchProducts = async () => {
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('products')
+        .select(`*, categories(name)`)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      
+      const loadedProducts = data || [];
+      setProducts(loadedProducts);
+      setFilteredProducts(loadedProducts);
+      
+      // Extract unique categories
+      const uniqueCats = ['All', ...new Set(loadedProducts.map(p => p.categories?.name || 'Uncategorized'))];
+      setCategories(uniqueCats);
+    } catch (err) {
+      console.error("Error fetching products:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const productsPerPage = 12;
 
   // Filter and sort products
   useEffect(() => {
@@ -24,16 +65,20 @@ const Products = ({ onAddToCart }) => {
 
     // Search filter
     if (searchQuery) {
-      result = result.filter(product =>
-        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        product.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (product.description && product.description.toLowerCase().includes(searchQuery.toLowerCase()))
-      );
+      result = result.filter(product => {
+        const title = product.title || '';
+        const catName = product.categories?.name || 'Uncategorized';
+        const desc = product.description || '';
+        
+        return title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+               catName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+               desc.toLowerCase().includes(searchQuery.toLowerCase());
+      });
     }
 
     // Category filter
     if (selectedCategory !== 'All') {
-      result = result.filter(product => product.category === selectedCategory);
+      result = result.filter(product => (product.categories?.name || 'Uncategorized') === selectedCategory);
     }
 
     // Price filter
@@ -50,7 +95,7 @@ const Products = ({ onAddToCart }) => {
         result.sort((a, b) => b.price - a.price);
         break;
       case 'name':
-        result.sort((a, b) => a.name.localeCompare(b.name));
+        result.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
         break;
       case 'rating':
         result.sort((a, b) => (b.rating || 0) - (a.rating || 0));
@@ -60,20 +105,35 @@ const Products = ({ onAddToCart }) => {
     }
 
     setFilteredProducts(result);
+    setCurrentPage(1); // Reset to first page on filter change
   }, [products, searchQuery, selectedCategory, sortBy, priceRange]);
 
-  const renderStars = (rating) => {
-    if (!rating) return null;
-    return [...Array(5)].map((_, i) => (
-      <FaStar 
-        key={i} 
-        style={{ color: i < Math.round(rating) ? '#FFD700' : '#ddd', fontSize: '0.75rem' }} 
-      />
-    ));
-  };
+  // Pagination logic
+  const indexOfLastProduct = currentPage * productsPerPage;
+  const indexOfFirstProduct = indexOfLastProduct - productsPerPage;
+  const currentProducts = filteredProducts.slice(indexOfFirstProduct, indexOfLastProduct);
+  const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
+
+  const paginate = (pageNumber) => setCurrentPage(pageNumber);
+
+  // Animation logic
+  const gridRef = React.useRef(null);
+  
+  useGSAP(() => {
+    if (gridRef.current && currentProducts.length > 0 && !loading) {
+      gsap.from(gridRef.current.children, {
+        y: 30,
+        opacity: 0,
+        duration: 0.5,
+        stagger: 0.05,
+        ease: 'power2.out',
+        clearProps: 'all'
+      });
+    }
+  }, { dependencies: [currentProducts, viewMode, loading] });
 
   return (
-    <div className="products-page">
+    <div className="products-container min-h-screen">
       <div className="products-header">
         <div className="breadcrumb">
           <Link to="/">Home</Link> / <span>Products</span>
@@ -107,6 +167,31 @@ const Products = ({ onAddToCart }) => {
             </div>
           </div>
 
+          {/* Rating Filter */}
+          <div className="filter-section">
+            <h3>Avg. Customer Review</h3>
+            <div className="rating-filter">
+              {[4, 3, 2, 1].map((stars) => (
+                <label key={stars} className="rating-item">
+                  <input
+                    type="radio"
+                    name="rating"
+                    onChange={() => {
+                      const result = products.filter(p => (p.rating || 0) >= stars);
+                      setFilteredProducts(result);
+                    }}
+                  />
+                  <div className="stars-row">
+                    {[...Array(5)].map((_, i) => (
+                      <FaStar key={i} className={i < stars ? 'star filled' : 'star empty'} />
+                    ))}
+                    <span>& Up</span>
+                  </div>
+                </label>
+              ))}
+            </div>
+          </div>
+
           {/* Price Filter */}
           <div className="filter-section">
             <h3>Price Range</h3>
@@ -133,34 +218,6 @@ const Products = ({ onAddToCart }) => {
               onChange={(e) => setPriceRange([priceRange[0], Number(e.target.value)])}
               className="price-slider"
             />
-          </div>
-
-          {/* Rating Filter */}
-          <div className="filter-section">
-            <h3>Rating</h3>
-            <div className="rating-filters">
-              {[4, 3, 2, 1].map((rating) => (
-                <label key={rating} className="rating-item">
-                  <input
-                    type="checkbox"
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        // Could add rating filter logic here
-                      }
-                    }}
-                  />
-                  <div className="stars">
-                    {[...Array(5)].map((_, i) => (
-                      <FaStar 
-                        key={i} 
-                        style={{ color: i < rating ? '#FFD700' : '#ddd', fontSize: '0.7rem' }} 
-                      />
-                    ))}
-                  </div>
-                  <span>& Up</span>
-                </label>
-              ))}
-            </div>
           </div>
 
           <button 
@@ -227,45 +284,12 @@ const Products = ({ onAddToCart }) => {
           </div>
 
           {/* Products Grid/List */}
-          <div className={`products-${viewMode}`}>
-            {filteredProducts.length > 0 ? (
-              filteredProducts.map((product) => (
-                <div key={product.id} className="product-item">
-                  <Link to={`/product/${product.id}`} className="product-link">
-                    <div className="product-image">
-                      <img src={product.image} alt={product.name} />
-                      {product.discount && (
-                        <span className="discount-badge">-{product.discount}%</span>
-                      )}
-                      <button 
-                        className="quick-add"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onAddToCart && onAddToCart(product);
-                        }}
-                      >
-                        Add to Cart
-                      </button>
-                    </div>
-                    <div className="product-details">
-                      <span className="product-category">{product.category}</span>
-                      <h3 className="product-name">{product.name}</h3>
-                      <div className="product-rating">
-                        {renderStars(product.rating)}
-                        <span>({product.reviewCount || 0})</span>
-                      </div>
-                      <div className="product-price">
-                        <span className="current-price">${product.price?.toFixed(2)}</span>
-                        {product.before_price && (
-                          <span className="old-price">${product.before_price?.toFixed(2)}</span>
-                        )}
-                      </div>
-                      {viewMode === 'list' && product.description && (
-                        <p className="product-description">{product.description}</p>
-                      )}
-                    </div>
-                  </Link>
-                </div>
+          <div className={`products-${viewMode}`} ref={gridRef}>
+            {loading ? (
+              <div className="w-full text-center py-12 text-gray-500 font-poppins col-span-full">Loading products...</div>
+            ) : currentProducts.length > 0 ? (
+              currentProducts.map((product) => (
+                <ProductCard key={product.id} product={product} onAddToCart={onAddToCart} />
               ))
             ) : (
               <div className="no-products">
@@ -284,6 +308,39 @@ const Products = ({ onAddToCart }) => {
               </div>
             )}
           </div>
+
+          {/* Pagination UI */}
+          {!loading && totalPages > 1 && (
+            <div className="pagination">
+              <button 
+                onClick={() => paginate(currentPage - 1)} 
+                disabled={currentPage === 1}
+                className="pagination-btn"
+              >
+                Previous
+              </button>
+              
+              <div className="page-numbers">
+                {[...Array(totalPages)].map((_, i) => (
+                  <button
+                    key={i + 1}
+                    onClick={() => paginate(i + 1)}
+                    className={`page-btn ${currentPage === i + 1 ? 'active' : ''}`}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+
+              <button 
+                onClick={() => paginate(currentPage + 1)} 
+                disabled={currentPage === totalPages}
+                className="pagination-btn"
+              >
+                Next
+              </button>
+            </div>
+          )}
         </main>
       </div>
 

@@ -3,11 +3,42 @@ import viewmore from '../icons/Quick View.svg'
 import whishlist from '../icons/heart small.svg'
 import { FaStar, FaStarHalfAlt } from 'react-icons/fa'
 import { useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { useCurrency } from '../context/CurrencyContext'
+import { supabase } from '../lib/supabase'
 
 function ProductCard({ product, onAddToCart }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { formatPrice } = useCurrency();
   const [isWishlisted, setIsWishlisted] = useState(false);
+  const [wishlistId, setWishlistId] = useState(null);
+
+  // Check if product is in wishlist on mount
+  useEffect(() => {
+    if (user && product.id) {
+      checkWishlistStatus();
+    }
+  }, [user, product.id]);
+
+  const checkWishlistStatus = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('wishlists')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('product_id', product.id)
+        .maybeSingle();
+
+      if (data) {
+        setIsWishlisted(true);
+        setWishlistId(data.id);
+      }
+    } catch (err) {
+      console.error("Error checking wishlist status:", err);
+    }
+  };
 
   const renderStars = (rating) => {
     if (!rating) return null;
@@ -33,15 +64,54 @@ function ProductCard({ product, onAddToCart }) {
     return stars
   }
 
-  const handleWishlist = (e) => {
+  const handleWishlist = async (e) => {
     e.stopPropagation();
-    setIsWishlisted(!isWishlisted);
+    
+    if (!user) {
+      alert("Please login to add items to your wishlist.");
+      navigate('/login');
+      return;
+    }
+
+    try {
+      if (isWishlisted && wishlistId) {
+        // Remove from wishlist
+        const { error } = await supabase
+          .from('wishlists')
+          .delete()
+          .eq('id', wishlistId);
+          
+        if (error) throw error;
+        setIsWishlisted(false);
+        setWishlistId(null);
+      } else {
+        // Add to wishlist
+        const { data, error } = await supabase
+          .from('wishlists')
+          .insert([{ user_id: user.id, product_id: product.id }])
+          .select()
+          .single();
+          
+        if (error) throw error;
+        setIsWishlisted(true);
+        setWishlistId(data.id);
+      }
+    } catch (err) {
+       console.error("Error toggling wishlist:", err);
+       alert("Failed to update wishlist.");
+    }
   }
 
   const handleAddToCart = (e) => {
     e.stopPropagation();
     if (onAddToCart) {
-      onAddToCart(product);
+      onAddToCart({
+        id: product.id,
+        name: product.title,
+        price: product.price,
+        image: product.image_urls?.[0] || 'https://via.placeholder.com/300',
+        quantity: 1
+      });
     }
   }
 
@@ -51,11 +121,27 @@ function ProductCard({ product, onAddToCart }) {
 
   return (
     <div className="productcard" onClick={handleCardClick}>
-      <img src={product.image} alt={product.name} className='imggg'/>
-      {product.discount && (
-        <span className="discount-badge">-{product.discount}%</span>
+      <img src={product.image_urls?.[0] || product.image || 'https://via.placeholder.com/300'} alt={product.title || product.name} className='imggg' loading="lazy" />
+      {product.compare_at_price && product.compare_at_price > product.price && (
+        <span className="discount-badge">
+          -{Math.round(((product.compare_at_price - product.price) / product.compare_at_price) * 100)}%
+        </span>
       )}
-      <button onClick={handleAddToCart}>Add to Cart</button>
+      {product.stock_quantity === 0 && (
+        <span className="sold-out-badge" style={{ 
+          position: 'absolute', top: 12, left: 12, background: '#000', color: '#fff', 
+          padding: '4px 8px', fontSize: '12px', fontWeight: 600, borderRadius: '4px', zIndex: 10 
+        }}>
+          SOLD OUT
+        </span>
+      )}
+      <button 
+        onClick={handleAddToCart} 
+        disabled={product.stock_quantity === 0}
+        style={product.stock_quantity === 0 ? { cursor: 'not-allowed', background: '#999' } : {}}
+      >
+        {product.stock_quantity === 0 ? 'Out of Stock' : 'Add to Cart'}
+      </button>
       <div className="productcard-icons">
         <img 
           src={viewmore} 
@@ -71,12 +157,12 @@ function ProductCard({ product, onAddToCart }) {
         />
       </div>
        
-      <h3 className="product-name">{product.name}</h3>
-      <p className="product-category">{product.category}</p>
+      <h3 className="product-name">{product.title || product.name}</h3>
+      <p className="product-category">{product.categories?.name || product.category}</p>
       <div className='price'>
-        <p className="product-price"><strong>${product.price?.toFixed(2)}</strong></p>
-        {product.before_price && (
-          <p className="product-before-price">${product.before_price?.toFixed(2)}</p>
+        <p className="product-price"><strong>{formatPrice(product.price)}</strong></p>
+        {product.compare_at_price && (
+          <p className="product-before-price">{formatPrice(product.compare_at_price)}</p>
         )}
       </div>
       {product.rating && (

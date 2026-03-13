@@ -4,6 +4,14 @@
     color: #fff;
     padding: 4rem 2rem 2rem;
     font-family: Arial, Helvetica, sans-serif;
+    
+    /* Global Viewport Breakout */
+    width: 100vw;
+    position: relative;
+    left: 50%;
+    right: 50%;
+    margin-left: -50vw;
+    margin-right: -50vw;
 }
 
 .footer-container {

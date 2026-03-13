@@ -1,42 +1,105 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './Wishlist.css';
-import { MOCK_PRODUCTS } from '../products';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 import WishlistItemCard from '../components/WishlistItemCard';
 import Footer from '../components/Footer';
 
 function Wishlist({ onAddToCart }) {
-    // For demo purposes, we'll pick 4 items for the wishlist and 4 for "Just For You"
-    const [wishlistItems, setWishlistItems] = useState([
-        { ...MOCK_PRODUCTS[0], discount: 35, image: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=500' }, // Gucci duffle bag (placeholder image)
-        { ...MOCK_PRODUCTS[1], image: 'https://images.unsplash.com/photo-1587202372634-32705e3bf49c?w=500' }, // RGB cooler (placeholder image)
-        { ...MOCK_PRODUCTS[2], image: 'https://images.unsplash.com/photo-1606232677274-123456789abc?w=500' }, // Gamepad
-        { ...MOCK_PRODUCTS[3], image: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=500' }, // Satin jacket
-    ].map((p, i) => {
-        // Overriding mock data to closely match the image
-        const names = ["Gucci duffle bag", "RGB liquid CPU Cooler", "GP11 Shooter USB Gamepad", "Quilted Satin Jacket"];
-        const prices = [960, 1960, 550, 750];
-        const beforePrices = [1160, null, null, null];
-        const discounts = [35, null, null, null];
-        return { ...p, id: `w-${i}`, name: names[i], price: prices[i], before_price: beforePrices[i], discount: discounts[i] };
-    }));
+    const { user } = useAuth();
+    const [wishlistItems, setWishlistItems] = useState([]);
+    const [justForYouItems, setJustForYouItems] = useState([]);
+    const [loading, setLoading] = useState(true);
 
-    const justForYouItems = [
-        { ...MOCK_PRODUCTS[4], image: 'https://images.unsplash.com/photo-1593640408182-31c70c8268f5?w=500' }, // Laptop
-        { ...MOCK_PRODUCTS[5], image: 'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=500' }, // Monitor
-        { ...MOCK_PRODUCTS[6], image: 'https://images.unsplash.com/photo-1593118247619-e2d6f056869e?w=500' }, // Red gamepad
-        { ...MOCK_PRODUCTS[7], image: 'https://images.unsplash.com/photo-1595225476474-87563907a212?w=500' }, // Keyboard
-    ].map((p, i) => {
-        // Overriding mock data to closely match the image
-        const names = ["ASUS FHD Gaming Laptop", "IPS LCD Gaming Monitor", "HAVIT HV-G92 Gamepad", "AK-900 Wired Keyboard"];
-        const prices = [960, 1160, 560, 200];
-        const beforePrices = [1160, null, null, null];
-        const discounts = [35, null, null, null];
-        const isNew = [false, false, true, false]
-        return { ...p, id: `j-${i}`, name: names[i], price: prices[i], before_price: beforePrices[i], discount: discounts[i], isNew: isNew[i], rating: 5, reviewCount: 65 };
-    });
+    useEffect(() => {
+        if (user) {
+            fetchWishlist();
+        } else {
+            setLoading(false);
+            setWishlistItems([]);
+        }
+        fetchJustForYou();
+    }, [user]);
 
-    const handleRemoveFromWishlist = (id) => {
-        setWishlistItems(wishlistItems.filter(item => item.id !== id));
+    const fetchWishlist = async () => {
+        try {
+            setLoading(true);
+            const { data, error } = await supabase
+                .from('wishlists')
+                .select(`
+                    id,
+                    product_id,
+                    products (*)
+                `)
+                .eq('user_id', user.id);
+
+            if (error) throw error;
+            
+            // Transform to match exactly what WishlistItemCard expects
+            const formattedItems = (data || []).map(item => ({
+                id: item.product_id, // we use product_id as the main id for UI components
+                wishlist_id: item.id, // keep track of the wishlist row id for deletion
+                name: item.products.title,
+                price: item.products.price,
+                before_price: item.products.compare_at_price,
+                discount: item.products.compare_at_price > item.products.price 
+                    ? Math.round(((item.products.compare_at_price - item.products.price) / item.products.compare_at_price) * 100) 
+                    : null,
+                image: item.products.image_urls?.[0] || 'https://via.placeholder.com/300'
+            }));
+            
+            setWishlistItems(formattedItems);
+        } catch (err) {
+            console.error("Error fetching wishlist:", err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fetchJustForYou = async () => {
+        try {
+            const { data, error } = await supabase
+                .from('products')
+                .select('*')
+                .limit(4);
+
+            if (error) throw error;
+            
+            const formattedItems = (data || []).map(p => ({
+                ...p,
+                name: p.title,
+                image: p.image_urls?.[0] || 'https://via.placeholder.com/300',
+                discount: p.compare_at_price > p.price 
+                    ? Math.round(((p.compare_at_price - p.price) / p.compare_at_price) * 100) 
+                    : null,
+                before_price: p.compare_at_price
+            }));
+            
+            setJustForYouItems(formattedItems);
+        } catch (err) {
+            console.error("Error fetching just for you items:", err);
+        }
+    };
+
+    const handleRemoveFromWishlist = async (productId) => {
+        if (!user) return;
+        
+        try {
+            // Find the wishlist row id based on the product id
+            const itemToRemove = wishlistItems.find(item => item.id === productId);
+            if (!itemToRemove) return;
+
+            const { error } = await supabase
+                .from('wishlists')
+                .delete()
+                .eq('id', itemToRemove.wishlist_id);
+
+            if (error) throw error;
+            
+            setWishlistItems(wishlistItems.filter(item => item.id !== productId));
+        } catch (err) {
+            console.error("Error removing from wishlist:", err);
+        }
     }
 
     const handleMoveAllToBag = () => {
@@ -53,18 +116,25 @@ function Wishlist({ onAddToCart }) {
                     <h2>Wishlist ({wishlistItems.length})</h2>
                     <button className="wishlist-header-btn" onClick={handleMoveAllToBag}>Move All To Bag</button>
                 </div>
-
-                <div className="wishlist-grid">
-                    {wishlistItems.map(item => (
-                        <WishlistItemCard
-                            key={item.id}
-                            product={item}
-                            variant="wishlist"
-                            onAddToCart={onAddToCart}
-                            onRemove={handleRemoveFromWishlist}
-                        />
-                    ))}
-                </div>
+                {loading ? (
+                    <div className="py-12 text-center text-gray-500 font-poppins w-full">Loading wishlist...</div>
+                ) : !user ? (
+                    <div className="py-12 text-center text-gray-500 font-poppins w-full">Please login to save your wishlist items.</div>
+                ) : wishlistItems.length === 0 ? (
+                    <div className="py-12 text-center text-gray-500 font-poppins w-full">Your wishlist is currently empty.</div>
+                ) : (
+                    <div className="wishlist-grid">
+                        {wishlistItems.map(item => (
+                            <WishlistItemCard
+                                key={item.id}
+                                product={item}
+                                variant="wishlist"
+                                onAddToCart={onAddToCart}
+                                onRemove={handleRemoveFromWishlist}
+                            />
+                        ))}
+                    </div>
+                )}
             </div>
 
             <div className="wishlist-section jfy-section">

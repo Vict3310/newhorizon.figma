@@ -1,7 +1,9 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import './CartDrawer.css';
 
 function CartDrawer(props) {
+  const navigate = useNavigate();
   let total = 0;
   for (let i = 0; i < props.cartItems.length; i++) {
     const item = props.cartItems[i];
@@ -54,7 +56,15 @@ function CartDrawer(props) {
         {props.cartItems.length > 0 && (
           <div className="cart-drawer-footer">
             <h3>Total: ${total.toFixed(2)}</h3>
-            <button className="checkout-btn">Checkout</button>
+            <button 
+              className="checkout-btn"
+              onClick={() => {
+                props.onClose();
+                navigate('/checkout');
+              }}
+            >
+              Checkout
+            </button>
           </div>
         )}
       </div>

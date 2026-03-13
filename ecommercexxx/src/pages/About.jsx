@@ -19,10 +19,10 @@ const About = () => {
         <div className="story-content">
           <h1>Our Story</h1>
           <p>
-            Launched in 2015, Exclusive is South Asia's premier online shopping marketplace with an active presence in Bangladesh. Supported by wide range of tailored marketing, data and service solutions, Exclusive has 10,500 sellers and 300 brands and serves 3 millions customers across the region.
+            Launched in 2015, Exclusive Ikeja is Lagos's premier online shopping marketplace with a deep focus on the mainland's vibrant community. Supported by wide range of tailored marketing, data and service solutions, we have become the go-to destination for thousands of shoppers in Ikeja and beyond.
           </p>
           <p>
-            Exclusive has more than 1 Million products to offer, growing at a very fast. Exclusive offers a diverse assortment in categories ranging from consumer.
+            From our strategic hub near Ikeja City Mall, we offer a diverse assortment in categories ranging from consumer electronics to premium fashion, growing rapidly serving over 500,000 customers across Lagos.
           </p>
         </div>
         <div className="story-image">
@@ -90,7 +90,7 @@ const About = () => {
         <div className="service-card">
           <div className="service-icon"><FaTruck /></div>
           <h3>FREE AND FAST DELIVERY</h3>
-          <p>Free delivery for all orders over $140</p>
+          <p>Free delivery for all orders over ₦50,000</p>
         </div>
         <div className="service-card">
           <div className="service-icon"><FaHeadset /></div>
